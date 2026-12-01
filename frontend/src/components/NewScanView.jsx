@@ -1,11 +1,28 @@
 import React, { useState } from "react";
 import { api } from "../api";
 
-export default function NewScanView({ projectId, onScanCompleted }) {
+export default function NewScanView({ projectId, selectedAssessmentId, onScanCompleted }) {
   const [zipFile, setZipFile] = useState(null);
+  const [singleFile, setSingleFile] = useState(null);
+  const [sarifFile, setSarifFile] = useState(null);
+  const [mergeIntoCurrent, setMergeIntoCurrent] = useState(false);
   const [localPath, setLocalPath] = useState("");
+  const [gitUrl, setGitUrl] = useState("");
+  const [gitBranch, setGitBranch] = useState("");
+  const [gitToken, setGitToken] = useState("");
+
   const [offlineMode, setOfflineMode] = useState(true);
   const [reportMode, setReportMode] = useState("technical");
+  const [extraExcludes, setExtraExcludes] = useState("");
+  const [modules, setModules] = useState({
+    enable_sast: true,
+    enable_secrets: true,
+    enable_sca: true,
+    enable_iac: true,
+    enable_mobile: true,
+    enable_cicd_ai: true,
+  });
+
   const [busy, setBusy] = useState(false);
   const [jobState, setJobState] = useState(null);
   const [error, setError] = useState("");
@@ -15,6 +32,10 @@ export default function NewScanView({ projectId, onScanCompleted }) {
     return <div className="card">Select or create a project first to launch an assessment.</div>;
   }
 
+  function toggleMod(key) {
+    setModules((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
   async function handleZipScan(e) {
     e.preventDefault();
     if (!zipFile) return;
@@ -22,10 +43,53 @@ export default function NewScanView({ projectId, onScanCompleted }) {
     setResultMsg("");
     setBusy(true);
     try {
-      const res = await api.uploadZipAssessment(projectId, zipFile, offlineMode, reportMode);
+      const res = await api.uploadZipAssessment(projectId, zipFile, offlineMode, reportMode, {
+        ...modules,
+        extra_excludes: extraExcludes,
+      });
       setResultMsg(
         `Assessment #${res.assessment_id} completed â€” ${res.findings_count} finding(s) across ${res.total_files} files (${res.total_loc} LOC).`
       );
+      await onScanCompleted(res.assessment_id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSingleFileScan(e) {
+    e.preventDefault();
+    if (!singleFile) return;
+    setError("");
+    setResultMsg("");
+    setBusy(true);
+    try {
+      const res = await api.uploadFileAssessment(projectId, singleFile, offlineMode, reportMode);
+      setResultMsg(`Single-file Assessment #${res.assessment_id} completed â€” ${res.findings_count} finding(s).`);
+      await onScanCompleted(res.assessment_id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGitScan(e) {
+    e.preventDefault();
+    setError("");
+    setResultMsg("");
+    setBusy(true);
+    try {
+      const res = await api.runGitAssessment(projectId, {
+        repository_url: gitUrl,
+        branch: gitBranch || null,
+        auth_token: gitToken || null,
+        scan_git_history: true,
+        report_mode: reportMode,
+      });
+      setGitToken("");
+      setResultMsg(`Remote Git Assessment #${res.assessment_id} completed â€” ${res.findings_count} finding(s).`);
       await onScanCompleted(res.assessment_id);
     } catch (err) {
       setError(err.message);
@@ -47,7 +111,6 @@ export default function NewScanView({ projectId, onScanCompleted }) {
       });
       setJobState({ ...queued, progress_pct: 10, stage: "queued" });
 
-      // Poll job progress until completion
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 800));
         const st = await api.getJob(queued.job_id);
@@ -69,13 +132,35 @@ export default function NewScanView({ projectId, onScanCompleted }) {
     }
   }
 
+  async function handleSarifImport(e) {
+    e.preventDefault();
+    if (!sarifFile) return;
+    setError("");
+    setResultMsg("");
+    setBusy(true);
+    try {
+      const targetId = mergeIntoCurrent && selectedAssessmentId ? selectedAssessmentId : null;
+      const res = await api.importSarif(projectId, sarifFile, targetId);
+      setResultMsg(
+        res.mode === "merged"
+          ? `Merged SARIF into Assessment #${res.assessment_id} (+${res.added_findings} new, ${res.correlation.merged_count} deduplicated).`
+          : `Imported external SARIF as Assessment #${res.assessment_id} (${res.findings_count} findings).`
+      );
+      await onScanCompleted(res.assessment_id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div>
       {error && <div className="banner banner-error">{error}</div>}
       {resultMsg && <div className="banner banner-ok">{resultMsg}</div>}
 
       <div className="card">
-        <h3>Scan Configuration</h3>
+        <h3>Scan Configuration (Modules, Mode &amp; Exclusions)</h3>
         <div className="grid-2">
           <div>
             <label>Operating Mode</label>
@@ -92,6 +177,30 @@ export default function NewScanView({ projectId, onScanCompleted }) {
             </select>
           </div>
         </div>
+
+        <label>Active Scanning Modules</label>
+        <div className="row-gap" style={{ marginBottom: 10 }}>
+          {[
+            ["enable_sast", "SAST (Opengrep/AST)"],
+            ["enable_secrets", "Secrets & PII"],
+            ["enable_sca", "SCA / SBOM"],
+            ["enable_iac", "IaC (Checkov)"],
+            ["enable_mobile", "Mobile Manifests"],
+            ["enable_cicd_ai", "CI/CD & AI-LLM"],
+          ].map(([k, lbl]) => (
+            <label key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: 0, fontWeight: 500 }}>
+              <input type="checkbox" style={{ width: "auto" }} checked={modules[k]} onChange={() => toggleMod(k)} />
+              {lbl}
+            </label>
+          ))}
+        </div>
+
+        <label>Extra Directory Exclusions (comma-separated, e.g. docs, mocks, generated)</label>
+        <input
+          value={extraExcludes}
+          onChange={(e) => setExtraExcludes(e.target.value)}
+          placeholder="docs, fixtures, generated"
+        />
       </div>
 
       {jobState && (
@@ -143,6 +252,66 @@ export default function NewScanView({ projectId, onScanCompleted }) {
             </div>
           </form>
         </div>
+
+        <div className="card">
+          <h3>Option C: Single Source File Analysis</h3>
+          <p style={{ fontSize: "0.85rem", color: "#64748b" }}>
+            Quickly review an individual file (.py, .java, .js, .php, AndroidManifest.xml, Info.plist, workflow YAML).
+          </p>
+          <form onSubmit={handleSingleFileScan}>
+            <label>Source / Config File</label>
+            <input type="file" onChange={(e) => setSingleFile(e.target.files?.[0] || null)} required />
+            <div style={{ marginTop: 14 }}>
+              <button className="btn" type="submit" disabled={busy || !singleFile}>
+                Scan Single File
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="card">
+          <h3>Option D: Authorized Remote Git Scan (Online Mode)</h3>
+          <p style={{ fontSize: "0.85rem", color: "#64748b" }}>
+            HTTPS GitHub/GitLab/Bitbucket repos only; blocked automatically in Offline Mode.
+          </p>
+          <form onSubmit={handleGitScan}>
+            <label>HTTPS Repository URL</label>
+            <input value={gitUrl} onChange={(e) => setGitUrl(e.target.value)} placeholder="https://github.com/org/repo.git" required />
+            <label>Branch (optional)</label>
+            <input value={gitBranch} onChange={(e) => setGitBranch(e.target.value)} placeholder="main" />
+            <label>Access Token / PAT (ephemeral, never stored)</label>
+            <input type="password" value={gitToken} onChange={(e) => setGitToken(e.target.value)} placeholder="Optional for private repos" />
+            <div style={{ marginTop: 14 }}>
+              <button className="btn btn-secondary" type="submit" disabled={busy || !gitUrl}>
+                Clone &amp; Scan Repository
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>Option E: Import &amp; Correlate External SARIF 2.1.0</h3>
+        <form onSubmit={handleSarifImport}>
+          <label>SARIF File (.sarif / .json)</label>
+          <input type="file" accept=".sarif,.json" onChange={(e) => setSarifFile(e.target.files?.[0] || null)} required />
+          {selectedAssessmentId && (
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
+              <input
+                type="checkbox"
+                style={{ width: "auto" }}
+                checked={mergeIntoCurrent}
+                onChange={(e) => setMergeIntoCurrent(e.target.checked)}
+              />
+              Merge &amp; deduplicate into currently selected Assessment #{selectedAssessmentId}
+            </label>
+          )}
+          <div style={{ marginTop: 14 }}>
+            <button className="btn btn-secondary" type="submit" disabled={busy || !sarifFile}>
+              Import SARIF
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

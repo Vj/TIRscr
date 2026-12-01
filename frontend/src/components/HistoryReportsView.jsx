@@ -6,14 +6,25 @@ export default function HistoryReportsView({ projectId, assessments, selectedAss
   const [baseId, setBaseId] = useState("");
   const [retestId, setRetestId] = useState("");
   const [diff, setDiff] = useState(null);
+
+  const [regenMode, setRegenMode] = useState("technical");
+  const [clientName, setClientName] = useState("");
+  const [scope, setScope] = useState("");
+  const [conclusion, setConclusion] = useState("");
+  const [regenBaselineId, setRegenBaselineId] = useState("");
+  const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
-  useEffect(() => {
+  function refreshMeta() {
     if (!selectedAssessmentId) {
       setReportMeta(null);
       return;
     }
     api.listReports(selectedAssessmentId).then(setReportMeta).catch(() => setReportMeta(null));
+  }
+
+  useEffect(() => {
+    refreshMeta();
   }, [selectedAssessmentId]);
 
   async function runCompare(e) {
@@ -22,6 +33,26 @@ export default function HistoryReportsView({ projectId, assessments, selectedAss
     try {
       const res = await api.compareAssessments(projectId, baseId, retestId);
       setDiff(res);
+    } catch (e2) {
+      setErr(e2.message);
+    }
+  }
+
+  async function handleRegenerate(e) {
+    e.preventDefault();
+    if (!selectedAssessmentId) return;
+    setErr("");
+    setMsg("");
+    try {
+      await api.regenerateReports(selectedAssessmentId, {
+        report_mode: regenMode,
+        client_name: clientName || null,
+        scope: scope || null,
+        conclusion: conclusion || null,
+        baseline_assessment_id: regenBaselineId ? Number(regenBaselineId) : null,
+      });
+      setMsg("Branded reports (HTML/PDF/JSON/CSV/SARIF/VEX) regenerated with current triage & cover-page metadata.");
+      refreshMeta();
     } catch (e2) {
       setErr(e2.message);
     }
@@ -43,6 +74,7 @@ export default function HistoryReportsView({ projectId, assessments, selectedAss
   return (
     <div>
       {err && <div className="banner banner-error">{err}</div>}
+      {msg && <div className="banner banner-ok">{msg}</div>}
 
       <div className="card">
         <h3>Report Downloads {selectedAssessmentId ? `(Assessment #${selectedAssessmentId})` : ""}</h3>
@@ -65,6 +97,43 @@ export default function HistoryReportsView({ projectId, assessments, selectedAss
         )}
       </div>
 
+      {selectedAssessmentId && (
+        <div className="card">
+          <h3>Customize &amp; Regenerate Branded Deliverable (Cover Page, Scope &amp; Retest Table)</h3>
+          <form onSubmit={handleRegenerate}>
+            <div className="grid-2">
+              <div>
+                <label>Report Edition</label>
+                <select value={regenMode} onChange={(e) => setRegenMode(e.target.value)}>
+                  <option value="technical">Technical Report</option>
+                  <option value="executive">Executive Summary Report</option>
+                </select>
+              </div>
+              <div>
+                <label>Embed Retest Diff Against Baseline (optional)</label>
+                <select value={regenBaselineId} onChange={(e) => setRegenBaselineId(e.target.value)}>
+                  <option value="">None (Standalone Assessment)</option>
+                  {assessments
+                    .filter((a) => a.id !== selectedAssessmentId)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>#{a.id} â€” {a.source_label}</option>
+                    ))}
+                </select>
+              </div>
+            </div>
+            <label>Client Display Name (override)</label>
+            <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Leave blank to use Project Client name" />
+            <label>Assessment Scope Statement</label>
+            <input value={scope} onChange={(e) => setScope(e.target.value)} placeholder="e.g., Phase 1 source code review of Payment Gateway v2.4" />
+            <label>Conclusion / Executive Recommendation</label>
+            <textarea rows={2} value={conclusion} onChange={(e) => setConclusion(e.target.value)} placeholder="Optional custom conclusion for client management" />
+            <div style={{ marginTop: 12 }}>
+              <button className="btn" type="submit">Regenerate Client Reports</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <div className="card">
         <h3>Assessment History ({assessments.length})</h3>
         {assessments.length === 0 ? (
@@ -86,9 +155,7 @@ export default function HistoryReportsView({ projectId, assessments, selectedAss
               {assessments.map((a) => (
                 <tr key={a.id}>
                   <td>#{a.id}</td>
-                  <td>
-                    <strong>{a.source_label}</strong> ({a.source_type})
-                  </td>
+                  <td><strong>{a.source_label}</strong> ({a.source_type})</td>
                   <td>{a.offline_mode ? "Offline" : "Online"}</td>
                   <td>{a.total_files} / {a.total_loc}</td>
                   <td><strong>{a.findings_count}</strong></td>

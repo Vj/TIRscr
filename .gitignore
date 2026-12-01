@@ -20,3 +20,12 @@ step3_workers_engines_sbom.ps1
 step4_frontend_ui.ps1
 step5_hardening_benchmark_docs.ps1
 step6_ci_workflow.ps1
+step7_opengrep_correlation_harness.ps1
+step8_offline_compliance_surface_mobile.ps1
+dist_bundles/
+step9_fixes_local_llm_ui.ps1
+step10_prod_readiness_kev_epss_alembic.ps1
+backups/
+step11_rules_vex_git_cli.ps1
+tirscr_cli_out/
+step12_fix_and_full_potential.ps1

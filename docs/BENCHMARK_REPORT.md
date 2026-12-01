@@ -1,6 +1,6 @@
 # TIRscr Detection Accuracy & Benchmark Report
 
-**Generated (UTC):** 2026-12-01T15:55:25.323593+00:00
+**Generated (UTC):** 2026-12-01T17:05:45.438195+00:00
 **Engine Under Test:** TIRscr Built-in Phase 1 AST/Contextual SAST Engine (Offline Mode)
 **Corpus:** Controlled Phase 1 Vulnerable & Secure Pairs (`Python`, `Java`, `JavaScript/TypeScript`, `PHP`)
 

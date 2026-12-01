@@ -28,7 +28,7 @@ rules:
     languages: [javascript, typescript]
     severity: WARNING
     message: Use of dangerouslySetInnerHTML may lead to DOM-based Cross-Site Scripting (XSS).
-    pattern: dangerouslySetInnerHTML={{ __html: $DATA }}
+    pattern: 'dangerouslySetInnerHTML={{ __html: $DATA }}'
     metadata:
       short_title: Potential DOM XSS via dangerouslySetInnerHTML
       cwe: ["CWE-79"]

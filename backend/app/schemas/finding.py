@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -64,4 +64,5 @@ class Finding(BaseModel):
     is_secret: bool = False
     manual_notes: Optional[str] = None
     poc_template: Optional[str] = None
+    compliance: Dict[str, List[str]] = Field(default_factory=dict)
     status_history: List[StatusChangeEntry] = Field(default_factory=list)

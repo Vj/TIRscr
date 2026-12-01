@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   backend-tests-and-benchmark:
-    name: Backend Acceptance Tests & Phase 1 Benchmark
+    name: Backend Acceptance Tests, Rule Harness & Benchmark
     runs-on: ubuntu-latest
     env:
       OFFLINE_MODE: "true"
@@ -37,6 +37,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
+
+      - name: Run Staarken rule governance & ruleid/ok test harness
+        run: python scripts/rule_test_runner.py
 
       - name: Run Phase 1 SAST benchmark (TP=18/18, FP=0)
         run: python scripts/run_benchmark.py
@@ -70,12 +73,12 @@ jobs:
           npm run build
 
   docker-worker-build:
-    name: Hardened Scanner Worker Image Check
+    name: Hardened Scanner Worker Image Check (Opengrep + Gitleaks + OSV + Checkov)
     runs-on: ubuntu-latest
     needs: [backend-tests-and-benchmark]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build scanner worker container (Semgrep, Gitleaks, OSV, Checkov, WeasyPrint)
+      - name: Build scanner worker container
         run: docker build -f docker/Dockerfile.worker -t tirscr-worker:ci .

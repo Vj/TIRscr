@@ -1,0 +1,28 @@
+rules:
+  - id: staarken.ai.llm.unsafe-eval-output
+    languages: [python]
+    severity: ERROR
+    message: LLM-generated text executed directly via eval() or exec() enables prompt-to-RCE attacks.
+    pattern-either:
+      - pattern: 'eval($RESP.choices[0].message.content)'
+      - pattern: 'exec($RESP.choices[0].message.content)'
+    metadata:
+      short_title: Unsafe Execution of LLM Output (OWASP LLM05/LLM02)
+      cwe: ["CWE-95"]
+      owasp: ["LLM05:2025 - Improper Output Handling"]
+      confidence: HIGH
+      remediation: Never pass LLM output to eval/exec or shell; parse structured JSON schemas and use allowlisted tool dispatch.
+
+  - id: staarken.ai.llm.system-prompt-injection
+    languages: [python]
+    severity: WARNING
+    message: Untrusted user input concatenated directly into an LLM system prompt.
+    pattern-either:
+      - pattern: '{"role": "system", "content": f"...{user_input}..."}'
+      - pattern: '{"role": "system", "content": $BASE + user_input}'
+    metadata:
+      short_title: Direct Prompt Injection into System Instructions (OWASP LLM01)
+      cwe: ["CWE-74"]
+      owasp: ["LLM01:2025 - Prompt Injection"]
+      confidence: MEDIUM
+      remediation: Keep system instructions static and isolate untrusted user content in dedicated user messages with delimiter validation.

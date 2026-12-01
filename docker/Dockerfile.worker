@@ -2,33 +2,40 @@ FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/backend
+    PYTHONPATH=/app/backend \
+    OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=/app/db_cache/osv \
+    OSV_SCALIBR_LOCAL_DB_CACHE_DIRECTORY=/app/db_cache/osv
 
-# System libs for WeasyPrint PDF + scanner tooling
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl ca-certificates git tar \
     libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Gitleaks and OSV-Scanner static binaries (Linux amd64)
+# Verified release assets: Opengrep v2.1.0 (LGPL-2.1), Gitleaks v8.21.2 (MIT), OSV-Scanner v2.5.1 (Apache-2.0)
+ARG OPENGREP_VERSION=2.1.0
 ARG GITLEAKS_VERSION=8.21.2
-ARG OSV_VERSION=1.9.1
-RUN curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+ARG OSV_VERSION=2.5.1
+RUN curl -fsSL "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/opengrep_linux_x86" \
+    -o /usr/local/bin/opengrep \
+    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
     | tar -xz -C /usr/local/bin gitleaks \
-    && curl -sSL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" \
+    && curl -fsSL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" \
     -o /usr/local/bin/osv-scanner \
-    && chmod +x /usr/local/bin/gitleaks /usr/local/bin/osv-scanner
+    && chmod +x /usr/local/bin/opengrep /usr/local/bin/gitleaks /usr/local/bin/osv-scanner \
+    && /usr/local/bin/opengrep --version \
+    && /usr/local/bin/gitleaks version \
+    && /usr/local/bin/osv-scanner --version
 
 WORKDIR /app
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt \
-    semgrep checkov weasyprint
+    checkov weasyprint
 
 COPY backend /app/backend
+COPY alembic.ini /app/alembic.ini
 COPY rules /app/rules
 COPY db_cache /app/db_cache
 
-# Non-root scanner user (SOW Section 7 sandbox hardening)
 RUN useradd -m -u 10001 tirscr && chown -R tirscr:tirscr /app
 USER tirscr
 

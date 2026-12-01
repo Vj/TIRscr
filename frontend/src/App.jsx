@@ -6,16 +6,18 @@ import ProjectsView from "./components/ProjectsView";
 import NewScanView from "./components/NewScanView";
 import FindingsView from "./components/FindingsView";
 import DependenciesView from "./components/DependenciesView";
+import AttackSurfaceComplianceView from "./components/AttackSurfaceComplianceView";
 import HistoryReportsView from "./components/HistoryReportsView";
 import SettingsView from "./components/SettingsView";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "projects", label: "Clients & Projects" },
-  { id: "new_scan", label: "New Assessment" },
+  { id: "new_scan", label: "New Assessment / SARIF" },
   { id: "findings", label: "Findings & Triage" },
   { id: "secrets", label: "Secrets Dashboard" },
   { id: "dependencies", label: "Dependencies & SBOM" },
+  { id: "surface", label: "Attack Surface & Compliance" },
   { id: "reports", label: "Reports & Retesting" },
   { id: "settings", label: "Settings & Audit" },
 ];
@@ -186,7 +188,11 @@ export default function App() {
             />
           )}
           {activeTab === "new_scan" && (
-            <NewScanView projectId={selectedProjectId} onScanCompleted={handleScanCompleted} />
+            <NewScanView
+              projectId={selectedProjectId}
+              selectedAssessmentId={selectedAssessmentId}
+              onScanCompleted={handleScanCompleted}
+            />
           )}
           {activeTab === "findings" && (
             <FindingsView assessmentId={selectedAssessmentId} secretsOnly={false} />
@@ -196,6 +202,9 @@ export default function App() {
           )}
           {activeTab === "dependencies" && (
             <DependenciesView assessmentId={selectedAssessmentId} />
+          )}
+          {activeTab === "surface" && (
+            <AttackSurfaceComplianceView assessmentId={selectedAssessmentId} />
           )}
           {activeTab === "reports" && (
             <HistoryReportsView

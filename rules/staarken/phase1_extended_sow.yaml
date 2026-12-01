@@ -1,0 +1,82 @@
+rules:
+  - id: staarken.python.ssrf.requests-dynamic-url
+    languages: [python]
+    severity: ERROR
+    message: Outbound HTTP request constructed dynamically from potentially untrusted input (SSRF risk).
+    pattern-either:
+      - pattern: 'requests.get(f"...")'
+      - pattern: 'requests.post(f"...")'
+      - pattern: 'httpx.get(f"...")'
+    metadata:
+      short_title: Server-Side Request Forgery (SSRF)
+      cwe: ["CWE-918"]
+      owasp: ["A10:2021 - Server-Side Request Forgery"]
+      confidence: MEDIUM
+      remediation: Validate outbound destinations against an explicit domain/IP allowlist and block private/metadata ranges.
+
+  - id: staarken.python.path-traversal.open-join
+    languages: [python]
+    severity: ERROR
+    message: File path constructed from HTTP request input without canonical path confinement.
+    pattern-either:
+      - pattern: 'open(os.path.join($BASE, request.args.get(...)), ...)'
+      - pattern: 'open(f"...{request.args.get(...)}...", ...)'
+    metadata:
+      short_title: Path Traversal in File Access
+      cwe: ["CWE-22"]
+      owasp: ["A01:2021 - Broken Access Control"]
+      confidence: HIGH
+      remediation: Resolve the canonical path with Path.resolve() and verify it stays strictly within the intended base directory.
+
+  - id: staarken.python.ldap.dynamic-filter
+    languages: [python]
+    severity: ERROR
+    message: LDAP search filter built with string formatting risks LDAP injection.
+    pattern: '$CONN.search_s($BASE, $SCOPE, f"...")'
+    metadata:
+      short_title: LDAP Injection
+      cwe: ["CWE-90"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Escape user-controlled values with ldap.filter.escape_filter_chars() before constructing LDAP filters.
+
+  - id: staarken.python.session.insecure-cookie
+    languages: [python]
+    severity: WARNING
+    message: Cookie set with httponly=False or secure=False exposes session tokens to theft.
+    pattern-either:
+      - pattern: '$RESP.set_cookie(..., httponly=False, ...)'
+      - pattern: '$RESP.set_cookie(..., secure=False, ...)'
+    metadata:
+      short_title: Insecure Session Cookie Configuration
+      cwe: ["CWE-614"]
+      owasp: ["A07:2021 - Identification and Authentication Failures"]
+      confidence: HIGH
+      remediation: Set httponly=True, secure=True, and samesite="Lax" or "Strict" on all session cookies.
+
+  - id: staarken.python.upload.unsanitized-filename
+    languages: [python]
+    severity: ERROR
+    message: Uploaded file saved using raw client-supplied filename without secure_filename() sanitization.
+    pattern: '$FILE.save(os.path.join($DIR, $FILE.filename))'
+    metadata:
+      short_title: Unsafe File Upload Handling
+      cwe: ["CWE-434"]
+      owasp: ["A04:2021 - Insecure Design"]
+      confidence: HIGH
+      remediation: Enforce extension/MIME allowlists, generate random server-side filenames, and store outside the webroot.
+
+  - id: staarken.python.logging.sensitive-data
+    languages: [python]
+    severity: WARNING
+    message: Sensitive authentication material logged in plaintext.
+    pattern-either:
+      - pattern: 'logging.info(f"...{password}...")'
+      - pattern: 'logger.info(f"...{password}...")'
+      - pattern: 'logger.debug(f"...{token}...")'
+    metadata:
+      short_title: Sensitive Information Exposure in Logs
+      cwe: ["CWE-532"]
+      owasp: ["A09:2021 - Security Logging and Monitoring Failures"]
+      confidence: MEDIUM
+      remediation: Mask or omit passwords, tokens, and personal data prior to writing application logs.

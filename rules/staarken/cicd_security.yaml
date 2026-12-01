@@ -1,0 +1,36 @@
+rules:
+  - id: staarken.cicd.gha.write-all-permissions
+    languages: [yaml]
+    severity: ERROR
+    message: GitHub Actions workflow grants overly broad write-all GITHUB_TOKEN permissions.
+    pattern: 'permissions: write-all'
+    metadata:
+      short_title: Over-Broad CI/CD Token Permissions (write-all)
+      cwe: ["CWE-250"]
+      owasp: ["A05:2021 - Security Misconfiguration"]
+      confidence: HIGH
+      remediation: Apply least privilege (e.g., permissions read-only at top level and granular write scopes per job).
+
+  - id: staarken.cicd.gha.unpinned-branch-action
+    languages: [yaml]
+    severity: WARNING
+    message: GitHub Action pinned to a mutable branch (@main/@master) risks supply-chain compromise.
+    pattern-regex: 'uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@(?:main|master)\b'
+    metadata:
+      short_title: Unpinned CI/CD Action Reference
+      cwe: ["CWE-829"]
+      owasp: ["A08:2021 - Software and Data Integrity Failures"]
+      confidence: HIGH
+      remediation: Pin third-party GitHub Actions to a full 40-character immutable commit SHA.
+
+  - id: staarken.cicd.gha.script-injection
+    languages: [yaml]
+    severity: ERROR
+    message: Untrusted GitHub event expression interpolated directly into a shell run block.
+    pattern-regex: '\$\{\{\s*github\.event\.(?:issue\.title|issue\.body|pull_request\.title|pull_request\.body|comment\.body|head_commit\.message)\s*\}\}'
+    metadata:
+      short_title: GitHub Actions Shell Script Injection
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Pass event values through an intermediate environment variable instead of inline ${{ ... }} interpolation.

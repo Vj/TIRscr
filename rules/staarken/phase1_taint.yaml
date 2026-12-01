@@ -1,0 +1,43 @@
+rules:
+  - id: staarken.python.taint.sqli-flask
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    options:
+      taint_intrafile: true
+    pattern-sources:
+      - pattern: request.args.get(...)
+      - pattern: request.form.get(...)
+      - pattern: request.json
+    pattern-sinks:
+      - pattern: $CURSOR.execute($QUERY)
+    pattern-sanitizers:
+      - pattern: int(...)
+    message: Untrusted HTTP request input flows into SQL execution without parameterization.
+    metadata:
+      short_title: Taint-Verified SQL Injection (Flask)
+      cwe: ["CWE-89"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Pass untrusted inputs as bound parameters to cursor.execute(sql, (param,)).
+
+  - id: staarken.js.taint.cmdi-express
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    options:
+      taint_intrafile: true
+    pattern-sources:
+      - pattern: req.query.$PARAM
+      - pattern: req.body.$PARAM
+      - pattern: req.params.$PARAM
+    pattern-sinks:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+    message: Untrusted Express request input flows into OS shell execution.
+    metadata:
+      short_title: Taint-Verified Command Injection (Express)
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Use child_process.execFile() with shell disabled and strict input allowlists.

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 import shutil
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
@@ -21,11 +22,20 @@ from app.services.retest import compare_assessments, compute_finding_fingerprint
 router = APIRouter(prefix="/api/v1", tags=["Assessments, Findings & Retesting"])
 orchestrator = ScanOrchestrator()
 
+SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]")
+
 
 class LocalAssessmentRequest(BaseModel):
     directory_path: str
     offline_mode: bool = True
     report_mode: str = Field(default="technical", pattern="^(technical|executive)$")
+    enable_sast: bool = True
+    enable_secrets: bool = True
+    enable_sca: bool = True
+    enable_iac: bool = True
+    enable_mobile: bool = True
+    enable_cicd_ai: bool = True
+    extra_excludes: List[str] = Field(default_factory=list)
 
 
 class FindingUpdateRequest(BaseModel):
@@ -36,6 +46,12 @@ class FindingUpdateRequest(BaseModel):
     manual_notes: Optional[str] = None
     poc_template: Optional[str] = None
     comment: Optional[str] = None
+
+
+def _parse_excludes_csv(raw: str | None) -> List[str]:
+    if not raw:
+        return []
+    return [part.strip() for part in raw.split(",") if part.strip()]
 
 
 def _persist_scan_result(
@@ -144,7 +160,17 @@ def run_project_local_assessment(
     if not target.exists() or not target.is_dir():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Target directory does not exist.")
 
-    scan_result = orchestrator.run_scan(target, ScanOptions(offline_mode=req.offline_mode))
+    opts = ScanOptions(
+        offline_mode=req.offline_mode,
+        enable_sast=req.enable_sast,
+        enable_secrets=req.enable_secrets,
+        enable_sca=req.enable_sca,
+        enable_iac=req.enable_iac,
+        enable_mobile=req.enable_mobile,
+        enable_cicd_ai=req.enable_cicd_ai,
+        extra_excludes=req.extra_excludes,
+    )
+    scan_result = orchestrator.run_scan(target, opts)
     return _persist_scan_result(
         db,
         project_id=project_id,
@@ -162,6 +188,13 @@ async def run_project_zip_assessment(
     file: UploadFile = File(...),
     offline_mode: bool = Form(True),
     report_mode: str = Form("technical"),
+    enable_sast: bool = Form(True),
+    enable_secrets: bool = Form(True),
+    enable_sca: bool = Form(True),
+    enable_iac: bool = Form(True),
+    enable_mobile: bool = Form(True),
+    enable_cicd_ai: bool = Form(True),
+    extra_excludes: str = Form(""),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -196,13 +229,61 @@ async def run_project_zip_assessment(
         )
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
-    scan_result = orchestrator.run_scan(extract_dir, ScanOptions(offline_mode=offline_mode))
+    opts = ScanOptions(
+        offline_mode=offline_mode,
+        enable_sast=enable_sast,
+        enable_secrets=enable_secrets,
+        enable_sca=enable_sca,
+        enable_iac=enable_iac,
+        enable_mobile=enable_mobile,
+        enable_cicd_ai=enable_cicd_ai,
+        extra_excludes=_parse_excludes_csv(extra_excludes),
+    )
+    scan_result = orchestrator.run_scan(extract_dir, opts)
     return _persist_scan_result(
         db,
         project_id=project_id,
         actor=user.username,
         source_type="zip_upload",
         source_label=file.filename,
+        scan_result=scan_result,
+        report_mode=report_mode,
+    )
+
+
+@router.post("/projects/{project_id}/assessments/upload-file", status_code=status.HTTP_201_CREATED)
+async def run_project_single_file_assessment(
+    project_id: int,
+    file: UploadFile = File(...),
+    offline_mode: bool = Form(True),
+    report_mode: str = Form("technical"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Analyze an individual source code or configuration file (SOW Section 3.1)."""
+    verify_project_access(db, user, project_id, require_write=True)
+    raw_name = Path(file.filename or "snippet.py").name
+    safe_name = SAFE_FILENAME_RE.sub("_", raw_name)[:160] or "snippet.py"
+
+    blob = await file.read()
+    if not blob:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+    if len(blob) > settings.max_upload_bytes:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds upload size limit.")
+
+    run_token = uuid.uuid4().hex[:12]
+    work_dir = settings.workspace_dir / f"proj_{project_id}_{run_token}"
+    src_dir = work_dir / "src"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    (src_dir / safe_name).write_bytes(blob)
+
+    scan_result = orchestrator.run_scan(src_dir, ScanOptions(offline_mode=offline_mode))
+    return _persist_scan_result(
+        db,
+        project_id=project_id,
+        actor=user.username,
+        source_type="single_file",
+        source_label=safe_name,
         scan_result=scan_result,
         report_mode=report_mode,
     )

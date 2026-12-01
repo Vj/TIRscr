@@ -39,6 +39,13 @@ export default function DashboardView({ systemStatus, onNavigate }) {
         </div>
       )}
 
+      {dbMeta.is_stale && (
+        <div className="banner banner-error">
+          <strong>STALE VULNERABILITY DATABASE ALERT:</strong> {dbMeta.stale_warning || "Offline DB exceeds 14-day freshness threshold."}{" "}
+          Run <code>offline_bundle_import.py</code> with a newly signed bundle to refresh offline CVE/rule intelligence.
+        </div>
+      )}
+
       {error && <div className="banner banner-error">{error}</div>}
 
       <div className="kpi-grid">
@@ -94,7 +101,7 @@ export default function DashboardView({ systemStatus, onNavigate }) {
             ))}
           </div>
           <p style={{ fontSize: "0.86rem", color: "#475569" }}>
-            Run full SAST/Secrets/SCA/IaC engines via local host binaries or the hardened Docker worker container.
+            Run full Opengrep/Gitleaks/OSV/Checkov engines via local binaries or the network-isolated Docker worker.
           </p>
           <div className="row-gap">
             <button className="btn" onClick={() => onNavigate("new_scan")}>
