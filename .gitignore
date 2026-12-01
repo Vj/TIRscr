@@ -29,3 +29,4 @@ backups/
 step11_rules_vex_git_cli.ps1
 tirscr_cli_out/
 step12_fix_and_full_potential.ps1
+step13_readme_and_requirements.ps1
