@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "osv_db_version": "uninitialized-local-stub",
+  "osv_db_updated_at": "1970-01-01T00:00:00Z",
+  "semgrep_rules_version": "staarken-1.0.0",
+  "semgrep_rules_updated_at": "2026-12-01T00:00:00Z",
+  "gitleaks_rules_version": "staarken-1.0.0",
+  "notes": "Run scripts/update_offline_db.sh in Online Mode to refresh cached vulnerability feeds."
+}

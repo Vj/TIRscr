@@ -1,0 +1,52 @@
+rules:
+  - id: staarken.python.sqli.raw-string-format
+    languages: [python]
+    severity: ERROR
+    message: Potential SQL injection via formatted string passed to cursor.execute().
+    patterns:
+      - pattern: $CURSOR.execute(f"...")
+    metadata:
+      short_title: SQL Injection (Formatted Query)
+      cwe: ["CWE-89"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Use parameterized queries (e.g., cursor.execute("SELECT ... WHERE id = %s", (user_id,))).
+
+  - id: staarken.python.flask.debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: Flask application running with debug=True exposes interactive Werkzeug debugger.
+    pattern: $APP.run(..., debug=True, ...)
+    metadata:
+      short_title: Debug Mode Enabled in Production
+      cwe: ["CWE-489"]
+      owasp: ["A05:2021 - Security Misconfiguration"]
+      confidence: HIGH
+      remediation: Disable debug mode in production and control via secure environment configuration.
+
+  - id: staarken.js.xss.dangerously-set-inner-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Use of dangerouslySetInnerHTML may lead to DOM-based Cross-Site Scripting (XSS).
+    pattern: dangerouslySetInnerHTML={{ __html: $DATA }}
+    metadata:
+      short_title: Potential DOM XSS via dangerouslySetInnerHTML
+      cwe: ["CWE-79"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: MEDIUM
+      remediation: Sanitize HTML with DOMPurify before rendering or use safe React JSX bindings.
+
+  - id: staarken.php.cmd-injection.exec
+    languages: [php]
+    severity: ERROR
+    message: OS command execution using potentially untrusted user input.
+    pattern-either:
+      - pattern: system($_GET[...])
+      - pattern: shell_exec($_POST[...])
+      - pattern: exec($_REQUEST[...])
+    metadata:
+      short_title: OS Command Injection
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Avoid shell invocation; validate against strict allowlists and use escapeshellarg().
