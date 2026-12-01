@@ -1,0 +1,52 @@
+rules:
+  - id: staarken.java.sqli.statement-concat
+    languages: [java]
+    severity: ERROR
+    message: SQL query constructed via string concatenation passed to Statement execution.
+    pattern-either:
+      - pattern: $STMT.executeQuery($X + $Y)
+      - pattern: $STMT.executeUpdate($X + $Y)
+    metadata:
+      short_title: Java SQL Injection
+      cwe: ["CWE-89"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Use PreparedStatement with parameterized bind variables.
+
+  - id: staarken.java.cmdi.runtime-exec
+    languages: [java]
+    severity: ERROR
+    message: OS command execution via Runtime.getRuntime().exec() can lead to command injection.
+    pattern: Runtime.getRuntime().exec(...)
+    metadata:
+      short_title: Java OS Command Injection
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Avoid OS shell execution; use ProcessBuilder with strict allowlisted arguments.
+
+  - id: staarken.java.deserialization.objectinputstream
+    languages: [java]
+    severity: ERROR
+    message: Unsafe Java deserialization via ObjectInputStream.readObject().
+    pattern: new ObjectInputStream(...)
+    metadata:
+      short_title: Insecure Java Deserialization
+      cwe: ["CWE-502"]
+      owasp: ["A08:2021 - Software and Data Integrity Failures"]
+      confidence: HIGH
+      remediation: Replace Java native serialization with JSON or enforce ObjectInputFilter allowlists.
+
+  - id: staarken.java.crypto.weak-hash
+    languages: [java]
+    severity: WARNING
+    message: Weak cryptographic hash algorithm (MD5/SHA-1) detected.
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")
+    metadata:
+      short_title: Weak Hash Algorithm
+      cwe: ["CWE-328"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+      confidence: HIGH
+      remediation: Use SHA-256/SHA-3 for integrity checks and Argon2/bcrypt/PBKDF2 for passwords.

@@ -1,0 +1,35 @@
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/backend
+
+# System libs for WeasyPrint PDF + scanner tooling
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl ca-certificates git tar \
+    libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Gitleaks and OSV-Scanner static binaries (Linux amd64)
+ARG GITLEAKS_VERSION=8.21.2
+ARG OSV_VERSION=1.9.1
+RUN curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+    | tar -xz -C /usr/local/bin gitleaks \
+    && curl -sSL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" \
+    -o /usr/local/bin/osv-scanner \
+    && chmod +x /usr/local/bin/gitleaks /usr/local/bin/osv-scanner
+
+WORKDIR /app
+COPY backend/requirements.txt /app/backend/requirements.txt
+RUN pip install --no-cache-dir -r /app/backend/requirements.txt \
+    semgrep checkov weasyprint
+
+COPY backend /app/backend
+COPY rules /app/rules
+COPY db_cache /app/db_cache
+
+# Non-root scanner user (SOW Section 7 sandbox hardening)
+RUN useradd -m -u 10001 tirscr && chown -R tirscr:tirscr /app
+USER tirscr
+
+CMD ["celery", "-A", "workers.celery_app:celery_app", "worker", "--loglevel=info", "--concurrency=2"]

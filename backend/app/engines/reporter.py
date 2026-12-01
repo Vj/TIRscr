@@ -32,7 +32,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
   <header>
-    <h1>Staarken InfoSec — TIRscr Source Code Security Report</h1>
+    <h1>Staarken InfoSec â€” TIRscr Source Code Security Report</h1>
     <div class="meta">
       Project: <strong>{{ project.project_name }}</strong> |
       Report Type: <strong>{{ report_mode | upper }}</strong> |
@@ -60,7 +60,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </table>
 
   <h2>2. Project Technology Profile</h2>
-  <p><strong>Files Scanned:</strong> {{ project.total_files }} | <strong>Lines of Code:</strong> {{ project.total_loc }}</p>
+  <p><strong>Files Scanned:</strong> {{ project.total_files }} | <strong>Lines of Code:</strong> {{ project.total_loc }} | <strong>Dependencies Inventoried:</strong> {{ dependencies_count }}</p>
   <p><strong>Languages:</strong> {{ project.languages }}</p>
   <p><strong>Frameworks:</strong> {{ project.frameworks | join(', ') if project.frameworks else 'None auto-detected' }}</p>
 
@@ -68,7 +68,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <h2>3. Detailed Technical Findings</h2>
   {% for f in findings %}
   <div style="border:1px solid #cbd5e1; padding:12px; margin-bottom:16px;">
-    <h3>[{{ f.finding_id }}] {{ f.vulnerability_name }} — <span class="sev-{{ f.severity }}">{{ f.severity }}</span></h3>
+    <h3>[{{ f.finding_id }}] {{ f.vulnerability_name }} â€” <span class="sev-{{ f.severity }}">{{ f.severity }}</span></h3>
     <p><strong>Location:</strong> {{ f.affected_file }}:{{ f.line_start }}-{{ f.line_end }} | <strong>CWE:</strong> {{ f.cwe }} | <strong>OWASP:</strong> {{ f.owasp_mapping }}</p>
     <p><strong>Status:</strong> {{ f.validation_status }} / {{ f.remediation_status }} | <strong>Confidence:</strong> {{ f.confidence }}</p>
     <pre>{{ f.code_snippet }}</pre>
@@ -119,7 +119,7 @@ def export_reports(scan_result: Dict[str, Any], out_dir: Path, report_mode: str 
                     "driver": {
                         "name": "TIRscr",
                         "organization": "Staarken InfoSec",
-                        "version": "0.1.0",
+                        "version": "0.3.0",
                     }
                 },
                 "results": [
@@ -143,12 +143,19 @@ def export_reports(scan_result: Dict[str, Any], out_dir: Path, report_mode: str 
     sarif_path.write_text(json.dumps(sarif_doc, indent=2), encoding="utf-8")
     outputs["sarif"] = str(sarif_path)
 
-    # 4. HTML
+    # 4. CycloneDX SBOM
+    if scan_result.get("sbom"):
+        sbom_path = out_dir / "sbom.cdx.json"
+        sbom_path.write_text(json.dumps(scan_result["sbom"], indent=2), encoding="utf-8")
+        outputs["sbom"] = str(sbom_path)
+
+    # 5. HTML
     html_str = Template(HTML_TEMPLATE).render(
         project=scan_result["project"],
         offline_mode=scan_result["offline_mode"],
         db_metadata=scan_result["db_metadata"],
         findings=findings,
+        dependencies_count=scan_result.get("dependencies_count", 0),
         severity_counts=dict(severity_counts),
         report_mode=report_mode,
         generated_at=generated_at,
@@ -157,7 +164,7 @@ def export_reports(scan_result: Dict[str, Any], out_dir: Path, report_mode: str 
     html_path.write_text(html_str, encoding="utf-8")
     outputs["html"] = str(html_path)
 
-    # 5. PDF (WeasyPrint when native libraries are present)
+    # 6. PDF (WeasyPrint when native libraries are present)
     try:
         from weasyprint import HTML  # type: ignore
 
@@ -165,6 +172,6 @@ def export_reports(scan_result: Dict[str, Any], out_dir: Path, report_mode: str 
         HTML(string=html_str).write_pdf(str(pdf_path))
         outputs["pdf"] = str(pdf_path)
     except Exception:
-        outputs["pdf"] = "skipped (install WeasyPrint + Cairo/Pango system libs for PDF)"
+        outputs["pdf"] = "skipped (install WeasyPrint + Cairo/Pango system libs or run inside Docker worker)"
 
     return outputs

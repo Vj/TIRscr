@@ -132,3 +132,22 @@ def get_me(current_user: User = Depends(get_current_user)) -> dict:
         "full_name": current_user.full_name,
         "role": current_user.role,
     }
+
+
+@router.get("/users")
+def list_users(
+    _admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    users = db.query(User).order_by(User.id.asc()).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "email": u.email,
+            "full_name": u.full_name,
+            "role": u.role,
+            "is_active": u.is_active,
+        }
+        for u in users
+    ]

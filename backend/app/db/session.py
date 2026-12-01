@@ -22,8 +22,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 
 def init_db() -> None:
-    # Ensure all ORM models are registered before creating tables
-    from app.models import entities  # noqa: F401
+    from app.models import entities, job  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

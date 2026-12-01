@@ -1,0 +1,40 @@
+rules:
+  - id: staarken.python.cmdi.subprocess-shell
+    languages: [python]
+    severity: ERROR
+    message: Subprocess invoked with shell=True risks OS command injection.
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+    metadata:
+      short_title: Python OS Command Injection (shell=True)
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Pass arguments as a list with shell=False.
+
+  - id: staarken.python.deserialization.pickle
+    languages: [python]
+    severity: ERROR
+    message: Untrusted pickle deserialization enables arbitrary code execution.
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+    metadata:
+      short_title: Insecure Deserialization (pickle)
+      cwe: ["CWE-502"]
+      owasp: ["A08:2021 - Software and Data Integrity Failures"]
+      confidence: HIGH
+      remediation: Use JSON or strictly typed schemas instead of pickle for untrusted data.
+
+  - id: staarken.python.crypto.weak-hash
+    languages: [python]
+    severity: WARNING
+    message: Weak cryptographic hash (MD5/SHA-1) detected.
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+    metadata:
+      short_title: Weak Hash Algorithm (MD5/SHA-1)
+      cwe: ["CWE-328"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+      confidence: HIGH
+      remediation: Use hashlib.sha256 or PBKDF2/Argon2 for password hashing.

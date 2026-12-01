@@ -1,0 +1,40 @@
+rules:
+  - id: staarken.js.xss.innerhtml
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Direct assignment to innerHTML can lead to DOM-based Cross-Site Scripting (XSS).
+    pattern: $EL.innerHTML = $VAL
+    metadata:
+      short_title: DOM-Based XSS (innerHTML)
+      cwe: ["CWE-79"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Use textContent or sanitize HTML with DOMPurify prior to DOM insertion.
+
+  - id: staarken.js.code-injection.eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Dynamic code execution via eval() or Function constructor.
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function(...)
+    metadata:
+      short_title: Dynamic Code Injection (eval)
+      cwe: ["CWE-95"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: HIGH
+      remediation: Remove eval()/Function() and use structured JSON parsing or explicit dispatch tables.
+
+  - id: staarken.js.cmdi.child-process-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Shell command invocation via child_process.exec/execSync risks command injection.
+    pattern-either:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+    metadata:
+      short_title: Node.js Command Injection
+      cwe: ["CWE-78"]
+      owasp: ["A03:2021 - Injection"]
+      confidence: MEDIUM
+      remediation: Use execFile/spawn with shell disabled and validate all input arguments.
