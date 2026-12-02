@@ -7,6 +7,7 @@ import NewScanView from "./components/NewScanView";
 import FindingsView from "./components/FindingsView";
 import DependenciesView from "./components/DependenciesView";
 import AttackSurfaceComplianceView from "./components/AttackSurfaceComplianceView";
+import AiDiffReviewView from "./components/AiDiffReviewView";
 import HistoryReportsView from "./components/HistoryReportsView";
 import SettingsView from "./components/SettingsView";
 
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { id: "secrets", label: "Secrets Dashboard" },
   { id: "dependencies", label: "Dependencies & SBOM" },
   { id: "surface", label: "Attack Surface & Compliance" },
+  { id: "ai_review", label: "Local AI Code Review" },
   { id: "reports", label: "Reports & Retesting" },
   { id: "settings", label: "Settings & Audit" },
 ];
@@ -205,6 +207,9 @@ export default function App() {
           )}
           {activeTab === "surface" && (
             <AttackSurfaceComplianceView assessmentId={selectedAssessmentId} />
+          )}
+          {activeTab === "ai_review" && (
+            <AiDiffReviewView projectId={selectedProjectId} systemStatus={systemStatus} />
           )}
           {activeTab === "reports" && (
             <HistoryReportsView

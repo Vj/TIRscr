@@ -5,6 +5,7 @@ rules:
     severity: ERROR
     options:
       taint_intrafile: true
+      taint_interfile: true
     pattern-sources:
       - pattern: request.args.get(...)
       - pattern: request.form.get(...)
@@ -27,6 +28,7 @@ rules:
     severity: ERROR
     options:
       taint_intrafile: true
+      taint_interfile: true
     pattern-sources:
       - pattern: req.query.$PARAM
       - pattern: req.body.$PARAM

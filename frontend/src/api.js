@@ -99,6 +99,8 @@ export const api = {
   updateFinding: (findingId, payload) =>
     request(`/api/v1/findings/${findingId}`, { method: "PATCH", body: JSON.stringify(payload) }),
   findingHistory: (findingId) => request(`/api/v1/findings/${findingId}/history`),
+  reviewProjectDiff: (projectId, payload) =>
+    request(/api/v1/projects/ + '' + /review/diff, { method: "POST", body: JSON.stringify(payload) }),
   aiTriageFinding: (findingId) =>
     request(`/api/v1/findings/${findingId}/triage/ai`, { method: "POST", body: JSON.stringify({}) }),
 

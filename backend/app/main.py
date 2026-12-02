@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    ai_code_review,
     ai_triage,
     assessments,
     auth,
@@ -33,7 +34,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title=settings.app_name, version="1.5.0", lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version="1.7.0", lifespan=lifespan)
 
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
@@ -56,11 +57,12 @@ app.include_router(surface_compliance.router)
 app.include_router(ai_triage.router)
 app.include_router(evidence.router)
 app.include_router(git_scan.router)
+app.include_router(ai_code_review.router)
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "org": settings.org_name, "tool": "TIRscr", "version": "1.5.0"}
+    return {"status": "ok", "org": settings.org_name, "tool": "TIRscr", "version": "1.7.0"}
 
 
 @app.get("/api/v1/system/status")
